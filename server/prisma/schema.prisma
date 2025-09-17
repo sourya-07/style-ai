@@ -15,4 +15,20 @@ datasource db {
 }
 
 
+// Here is the Schema for UserLogin and UserLogout:-
+model UserLogin {
+  id         Int          @id @default(autoincrement())
+  email      String       @unique
+  name       String
+  createdAt  DateTime     @default(now())
+  userLogout UserLogout[]
+}
+
+model UserLogout {
+  id       Int       @id @default(autoincrement())
+  userId   Int
+  logoutAt DateTime  @default(now())
+  user     UserLogin @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
 
