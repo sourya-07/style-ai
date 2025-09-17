@@ -14,21 +14,162 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+//User Schema:-
+
+model User {
+  id                    Int                     @id @default(autoincrement())
+  name                  String
+  email                 String                  @unique
+  password              String
+  skinTone              String?
+  faceShape             String?
+  hairType              String?
+  logins                UserLogin[]
+  logouts               UserLogout[]
+  createdAt             DateTime                @default(now())
+  FaceAnalysis          FaceAnalysis[]
+  HaircutRecommendation HaircutRecommendation[]
+  VoiceInput            VoiceInput[]
+  SavedHaircut          SavedHaircut[]
+  ClothStyle            ClothStyle[]
+  ImageUpload           ImageUpload[]
+  UserFeedback          UserFeedback[]
+}
 
 // Here is the Schema for UserLogin and UserLogout:-
 model UserLogin {
-  id         Int          @id @default(autoincrement())
-  email      String       @unique
-  name       String
-  createdAt  DateTime     @default(now())
-  userLogout UserLogout[]
+  id        Int          @id @default(autoincrement())
+  email     String
+  name      String
+  createdAt DateTime     @default(now())
+  user      User         @relation(fields: [userId], references: [id])
+  userId    Int
+  logouts   UserLogout[]
 }
 
 model UserLogout {
   id       Int       @id @default(autoincrement())
-  userId   Int
+  login    UserLogin @relation(fields: [loginId], references: [id], onDelete: Cascade)
+  loginId  Int
   logoutAt DateTime  @default(now())
-  user     UserLogin @relation(fields: [userId], references: [id], onDelete: Cascade)
+  User     User?     @relation(fields: [userId], references: [id])
+  userId   Int?
 }
 
+// Face Analysis & Detection
+model FaceAnalysis {
+  id            Int      @id @default(autoincrement())
+  userId        Int
+  imageUrl      String // Path to uploaded face image
+  detectedShape String // AI detected face shape
+  analysisData  String?  @db.Text // JSON string with detailed face measurements
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
 
+  user            User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recommendations HaircutRecommendation[]
+}
+
+// Haircut Styles Database
+model HaircutStyle {
+  id           Int      @id @default(autoincrement())
+  name         String
+  description  String?  @db.Text
+  category     String
+  faceStruture String   @db.Text
+  SkinTones    String?  @db.Text
+  imageUrl     String?
+  instructions String?  @db.Text // Styling instructions
+  hairLength   String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  recommendations HaircutRecommendation[]
+  savedStyles     SavedHaircut[]
+}
+
+// AI Generated Recommendations
+model HaircutRecommendation {
+  id             Int           @id @default(autoincrement())
+  userId         Int
+  faceAnalysisId Int?
+  haircutStyleId Int
+  createdAt      DateTime      @default(now())
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  faceAnalysis   FaceAnalysis? @relation(fields: [faceAnalysisId], references: [id], onDelete: SetNull)
+  haircutStyle   HaircutStyle  @relation(fields: [haircutStyleId], references: [id], onDelete: Cascade)
+}
+
+// Voice Recognition Data
+model VoiceInput {
+  id               Int      @id @default(autoincrement())
+  userId           Int
+  audioFilePath    String? // Path to saved audio file (optional)
+  transcript       String   @db.Text // Voice-to-text conversion
+  extractedData    String?  @db.Text // skinTone: fair, preferences: short, professional"
+  language         String   @default("en-US")
+  processingStatus String   @default("pending")
+  createdAt        DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// User's Saved/Favorite Styles
+model SavedHaircut {
+  id             Int      @id @default(autoincrement())
+  userId         Int
+  haircutStyleId Int
+  notes          String?  @db.Text
+  isFavorite     Boolean  @default(false)
+  priority       Int      @default(0) // HairCut liked by users
+  createdAt      DateTime @default(now())
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  haircutStyle HaircutStyle @relation(fields: [haircutStyleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, haircutStyleId])
+}
+
+// Style Preferences (for clothing recommendations - future expansion)
+model ClothStyle {
+  id              Int      @id @default(autoincrement())
+  userId          Int
+  category        String // clothing, accessories, colors
+  preferenceKey   String // style_type, color_palette, occasion
+  preferenceValue String // casual, warm_colors, office
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, category, preferenceKey])
+}
+
+// Image Uploads Management
+model ImageUpload {
+  id             Int      @id @default(autoincrement())
+  userId         Int
+  fileName       String
+  filePath       String // Storage path
+  fileSize       Int // Size in bytes
+  imageExtension String
+  purpose        String // face_analysis, reference
+  createdAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// User Feedback for improving AI recommendations
+model UserFeedback {
+  id               Int      @id @default(autoincrement())
+  userId           Int
+  recommendationId Int? // Optional: specific recommendation being rated
+  feedbackType     String // "recommendation_rating", "general_feedback", "bug_report"
+  rating           Int? // 1-5 stars (for recommendations)
+  comment          String?  @db.Text
+  isHelpful        Boolean? // Whether user found the recommendation helpful
+  createdAt        DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
